@@ -1,0 +1,59 @@
+name: Step 4 - Organize with Categories
+
+# This workflow triggers when a discussion is edited (e.g., category changed).
+on:
+  discussion:
+    types: [edited]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  get_current_step:
+    name: Check current step number
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - id: get_step
+        run: |
+          echo "current_step=$(cat .github/steps/-step.txt)" >> $GITHUB_OUTPUT
+    outputs:
+      current_step: ${{ steps.get_step.outputs.current_step }}
+
+  proceed_to_finish:
+    name: Move to Finish
+    needs: get_current_step
+    if: >-
+      ${{ needs.get_current_step.outputs.current_step == '4' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Commit trigger file
+        run: |
+          BRANCH=update-step-finish
+          git checkout -b $BRANCH
+
+          echo "<!-- Step X triggered by category organization -->" >> trigger.log
+
+          git config user.name github-actions[bot]
+          git config user.email github-actions[bot]@users.noreply.github.com
+          git add trigger.log
+          git commit -m "Trigger finish step after discussion categorized"
+          git push --set-upstream origin $BRANCH
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update to Finish
+        uses: skills/action-update-step@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          from_step: 4
+          to_step: X
+          branch_name: update-step-finish
